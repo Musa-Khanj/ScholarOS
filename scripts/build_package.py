@@ -196,6 +196,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\n[VERIFIED SDIST] {s.name}")
         print(f"  Archive entries: {len(names)} files")
 
+    if not args.verify_only:
+        try:
+            from scripts.release import generate_checksums
+            generate_checksums(dist_dir)
+        except Exception:
+            pass
+
     if args.install_clean and wheels:
         for w in wheels:
             install_and_verify_clean_env(w, venv_dir=args.venv_dir)
