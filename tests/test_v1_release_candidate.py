@@ -20,8 +20,9 @@ Simulates the complete researcher lifecycle from scratch:
 
 from __future__ import annotations
 
-import io
 from pathlib import Path
+import subprocess
+import sys
 from unittest.mock import Mock
 
 import pytest
@@ -31,7 +32,6 @@ from scholaros.ai.factory import AIFactory
 from scholaros.ai.llm.base import LLM
 from scholaros.ai.llm.response import LLMResponse
 from scholaros.ai.providers.mock import MockProvider
-from scholaros.cli.main import main as cli_main
 from scholaros.container.container import Container
 from scholaros.embeddings.embedding import Embedding
 from scholaros.embeddings.in_memory_vector_store import InMemoryVectorStore
@@ -263,24 +263,67 @@ class TestCleanMachineInstallation:
         if not wheels:
             pytest.skip("No .whl package found in dist/. Run scripts/release.py --build first.")
 
-        # Verify CLI execution using current Python environment with sandbox overrides
-        stream = io.StringIO()
-        exit_code = cli_main(["info"], output=stream)
-        assert exit_code == 0
-        info_output = stream.getvalue()
-        assert "ScholarOS" in info_output
-        assert "1.0.0" in info_output
+        wheel_path = wheels[0]
 
-        stream_status = io.StringIO()
-        exit_code_status = cli_main(["status"], output=stream_status)
-        assert exit_code_status == 0
-        assert "ScholarOS status: READY" in stream_status.getvalue()
+        # 1. Locate or create a clean virtual environment (not relying only on dev environment)
+        release_venv = repo_root / ".release-venv"
+        scripts_dir = "Scripts" if sys.platform == "win32" else "bin"
+        py_exe = "python.exe" if sys.platform == "win32" else "python"
+        pip_exe = "pip.exe" if sys.platform == "win32" else "pip"
+        scholaros_exe = "scholaros.exe" if sys.platform == "win32" else "scholaros"
 
-        # Execute research query through CLI entry point
-        stream_run = io.StringIO()
-        exit_code_run = cli_main(
-            ["run", "Survey deep learning optimization techniques", "--provider", "mock"],
-            output=stream_run,
+        if release_venv.exists() and (release_venv / scripts_dir / py_exe).exists():
+            clean_venv_dir = release_venv
+        else:
+            clean_venv_dir = tmp_path / "clean_env"
+            subprocess.run([sys.executable, "-m", "venv", str(clean_venv_dir)], check=True)
+
+        clean_python = clean_venv_dir / scripts_dir / py_exe
+        clean_pip = clean_venv_dir / scripts_dir / pip_exe
+        clean_scholaros = clean_venv_dir / scripts_dir / scholaros_exe
+
+        # 2. Install the built wheel into the clean virtual environment
+        install_cmd = [str(clean_pip), "install", "--no-deps", "--force-reinstall", str(wheel_path)]
+        install_res = subprocess.run(install_cmd, capture_output=True, text=True)
+        if install_res.returncode != 0:
+            install_cmd = [str(clean_pip), "install", "--force-reinstall", str(wheel_path)]
+            install_res = subprocess.run(install_cmd, capture_output=True, text=True)
+            assert install_res.returncode == 0, f"Wheel installation failed: {install_res.stderr}"
+
+        # 3. Verify clean package import outside repository to guarantee zero development bleed
+        import_cmd = [
+            str(clean_python),
+            "-c",
+            "import scholaros; "
+            "print('LOCATION:' + scholaros.__file__); "
+            "print('VERSION:' + scholaros.__version__)",
+        ]
+        import_res = subprocess.run(import_cmd, cwd=tmp_path, capture_output=True, text=True)
+        assert import_res.returncode == 0, f"Import failed: {import_res.stderr}"
+        assert "VERSION:1.0.0" in import_res.stdout
+        assert "site-packages" in import_res.stdout
+        assert str(repo_root / "scholaros") not in import_res.stdout
+
+        # 4. Execute CLI entry points from clean environment outside repository
+        cli_entry = [str(clean_scholaros)] if clean_scholaros.exists() else [str(clean_python), "-m", "scholaros.cli.main"]
+
+        # scholaros info
+        info_res = subprocess.run([*cli_entry, "info"], cwd=tmp_path, capture_output=True, text=True)
+        assert info_res.returncode == 0, f"CLI info failed: {info_res.stderr}"
+        assert "ScholarOS" in info_res.stdout
+        assert "1.0.0" in info_res.stdout
+
+        # scholaros status
+        status_res = subprocess.run([*cli_entry, "status"], cwd=tmp_path, capture_output=True, text=True)
+        assert status_res.returncode == 0, f"CLI status failed: {status_res.stderr}"
+        assert "ScholarOS status: READY" in status_res.stdout
+
+        # scholaros run query
+        run_res = subprocess.run(
+            [*cli_entry, "run", "Survey deep learning optimization techniques", "--provider", "mock"],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
         )
-        assert exit_code_run == 0
-        assert "Response:" in stream_run.getvalue()
+        assert run_res.returncode == 0, f"CLI run failed: {run_res.stderr}"
+        assert "Response:" in run_res.stdout

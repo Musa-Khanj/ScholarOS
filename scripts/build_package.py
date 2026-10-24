@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import zipfile
 
 
@@ -87,12 +88,77 @@ def verify_sdist(sdist_path: Path) -> list[str]:
         return tf.getnames()
 
 
+def install_and_verify_clean_env(wheel_path: Path, venv_dir: Path | None = None) -> bool:
+    """
+    Install the built wheel in a clean virtual environment and verify
+    that it executes properly without relying on the development environment.
+    """
+    repo_root = wheel_path.resolve().parent.parent
+    if venv_dir is None:
+        venv_dir = repo_root / ".release-venv"
+
+    scripts_dir = "Scripts" if sys.platform == "win32" else "bin"
+    py_exe = "python.exe" if sys.platform == "win32" else "python"
+    pip_exe = "pip.exe" if sys.platform == "win32" else "pip"
+    scholaros_exe = "scholaros.exe" if sys.platform == "win32" else "scholaros"
+
+    clean_python = venv_dir / scripts_dir / py_exe
+    clean_pip = venv_dir / scripts_dir / pip_exe
+    clean_scholaros = venv_dir / scripts_dir / scholaros_exe
+
+    if not clean_python.exists():
+        print(f"Creating clean virtual environment in {venv_dir}...")
+        venv_dir.mkdir(parents=True, exist_ok=True)
+        subprocess.run([sys.executable, "-m", "venv", str(venv_dir)], check=True)
+
+    print(f"Installing {wheel_path.name} into clean environment {venv_dir}...")
+    res = subprocess.run(
+        [str(clean_pip), "install", "--no-deps", "--force-reinstall", str(wheel_path)],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        res = subprocess.run(
+            [str(clean_pip), "install", "--force-reinstall", str(wheel_path)],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0:
+            raise RuntimeError(f"Failed to install wheel into clean venv: {res.stderr}")
+
+    test_cwd = Path(tempfile.gettempdir())
+    verify_cmd = [
+        str(clean_python),
+        "-c",
+        "import scholaros; print('Installed location:', scholaros.__file__); print('Version:', scholaros.__version__)",
+    ]
+    verify_res = subprocess.run(verify_cmd, cwd=test_cwd, capture_output=True, text=True)
+    if verify_res.returncode != 0:
+        raise RuntimeError(f"Import verification failed in clean venv: {verify_res.stderr}")
+
+    print(f"  {verify_res.stdout.strip()}")
+
+    cli_bin = [str(clean_scholaros)] if clean_scholaros.exists() else [str(clean_python), "-m", "scholaros.cli.main"]
+    info_res = subprocess.run([*cli_bin, "info"], cwd=test_cwd, capture_output=True, text=True)
+    if info_res.returncode != 0:
+        raise RuntimeError(f"CLI info verification failed in clean venv: {info_res.stderr}")
+
+    status_res = subprocess.run([*cli_bin, "status"], cwd=test_cwd, capture_output=True, text=True)
+    if status_res.returncode != 0:
+        raise RuntimeError(f"CLI status verification failed in clean venv: {status_res.stderr}")
+
+    print(f"[VERIFIED CLEAN VENV] Successfully installed and verified {wheel_path.name} in {venv_dir}")
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ScholarOS packaging and distribution builder")
     parser.add_argument("--clean", action="store_true", help="Clean dist/ before building")
     parser.add_argument("--wheel-only", action="store_true", help="Build only binary wheel")
     parser.add_argument("--sdist-only", action="store_true", help="Build only source distribution")
     parser.add_argument("--verify-only", action="store_true", help="Only verify existing archives in dist/")
+    parser.add_argument("--install-clean", action="store_true", help="Install built wheel into a clean virtual environment and verify")
+    parser.add_argument("--venv-dir", type=Path, default=None, help="Target clean virtual environment directory")
 
     args = parser.parse_args(argv)
 
@@ -129,6 +195,10 @@ def main(argv: list[str] | None = None) -> int:
         names = verify_sdist(s)
         print(f"\n[VERIFIED SDIST] {s.name}")
         print(f"  Archive entries: {len(names)} files")
+
+    if args.install_clean and wheels:
+        for w in wheels:
+            install_and_verify_clean_env(w, venv_dir=args.venv_dir)
 
     print("\nPackage build and verification successful.")
     return 0

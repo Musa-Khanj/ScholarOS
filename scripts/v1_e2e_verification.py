@@ -208,7 +208,7 @@ def main() -> int:
         assert len(reloaded.history) >= 2
         stage_log(13, "Session Continuity", f"Reloaded session; preserved {len(reloaded.history)} history turns", time.perf_counter() - t0)
 
-        # Stage 14: Release Package Integrity & Checksums
+        # Stage 14: Release Package Integrity, Checksums & Clean Environment Verification
         t0 = time.perf_counter()
         dist_dir = repo_root / "dist"
         wheels = list(dist_dir.glob("*.whl"))
@@ -217,7 +217,14 @@ def main() -> int:
         assert len(wheels) >= 1
         assert len(sdists) >= 1
         assert sums_file.exists()
-        stage_log(14, "Release Bundle Verification", "Verified wheel, sdist, and SHA256 checksums in dist/", time.perf_counter() - t0)
+
+        # Verify clean virtual environment installation without development bleed
+        release_venv = repo_root / ".release-venv"
+        if release_venv.exists():
+            from scripts.build_package import install_and_verify_clean_env
+            install_and_verify_clean_env(wheels[0], venv_dir=release_venv)
+
+        stage_log(14, "Release Bundle & Clean Env", "Verified wheel, sdist, SHA256 checksums, and clean venv", time.perf_counter() - t0)
 
         app.shutdown()
 

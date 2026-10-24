@@ -101,6 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--verify-version-only", action="store_true", help="Only verify version consistency")
     parser.add_argument("--build", action="store_true", help="Build packages and calculate SHA256 checksums")
     parser.add_argument("--dry-run", action="store_true", help="Perform verification without writing artifacts")
+    parser.add_argument("--install-clean", action="store_true", help="Install built wheel into a clean virtual environment and verify")
 
     args = parser.parse_args(argv)
     repo_root = Path(__file__).resolve().parent.parent
@@ -131,6 +132,11 @@ def main(argv: list[str] | None = None) -> int:
 
             # Checksums
             generate_checksums(dist_dir)
+
+            if args.install_clean:
+                from scripts.build_package import install_and_verify_clean_env
+                for w in wheels:
+                    install_and_verify_clean_env(w)
 
             print(f"\n[SUCCESS] ScholarOS v{canonical_version} release bundle prepared in dist/")
 
