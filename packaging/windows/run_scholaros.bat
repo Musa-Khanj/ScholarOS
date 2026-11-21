@@ -26,7 +26,7 @@ if exist "%APP_DIR%\.venv\Scripts\pythonw.exe" (
 )
 
 if not defined PYTHON_EXE (
-    echo [ERROR] Python 3.14+ runtime was not found.
+    echo [ERROR] Python 3.12+ runtime was not found.
     echo Please install Python and make sure it is added to your PATH or create a .venv.
     pause
     exit /b 1

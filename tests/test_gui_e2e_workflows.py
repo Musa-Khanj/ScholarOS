@@ -341,6 +341,10 @@ def test_e2e_provider_failure_honesty():
     unmocked_runtime = bootstrap_runtime(use_mock_ai=False)
     ai_mgr = unmocked_runtime.ai_manager
 
+    # Point Ollama provider to an unreachable address/port to guarantee offline condition
+    ollama_prov = ai_mgr.registry.get("ollama")
+    ollama_prov.base_url = "http://127.0.0.1:59999"
+
     # When Ollama is offline on localhost, health check must report UNHEALTHY, not HEALTHY
     health = ai_mgr.health("ollama")
     assert health.status == HealthStatus.UNHEALTHY

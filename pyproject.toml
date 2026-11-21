@@ -71,13 +71,19 @@ dev = [
     "mypy>=1.16",
 ]
 gui = []
+openai = [
+    "openai>=1.0.0",
+]
+anthropic = [
+    "anthropic>=0.18.0",
+]
 build = [
     "build>=1.0",
     "wheel",
     "setuptools>=75",
 ]
 all = [
-    "scholaros[dev,build]",
+    "scholaros[dev,build,openai,anthropic]",
 ]
 
 

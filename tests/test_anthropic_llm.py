@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import pytest
+
+pytest.importorskip("anthropic")
+
 from scholaros.ai.llm.anthropic import AnthropicLLM
 from scholaros.ai.llm.message import (
     Message,
