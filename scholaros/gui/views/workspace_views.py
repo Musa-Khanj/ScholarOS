@@ -2050,7 +2050,7 @@ class SettingsView(GUIView):
         ttk.Label(row1, text="Provider:", width=12).pack(side="left")
         self._provider_combo = ttk.Combobox(
             row1,
-            values=["ollama", "openai", "anthropic", "mock"],
+            values=["ollama", "openai", "anthropic", "google", "mock"],
             state="readonly",
             width=18,
         )

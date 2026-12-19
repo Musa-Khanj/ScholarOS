@@ -127,11 +127,11 @@ KNOWN_MODELS: dict[str, ModelSpec] = {
         output_cost_per_1m=1.25,
     ),
     # Google
-    "gemini-1.5-pro": ModelSpec(
-        name="gemini-1.5-pro",
+    "gemini-4-carbon": ModelSpec(
+        name="gemini-4-carbon",
         provider="google",
-        context_window=2000000,
-        max_output_tokens=8192,
+        context_window=1048576,
+        max_output_tokens=65536,
         tier=ModelTier.FLAGSHIP,
         capabilities=frozenset({
             ModelCapability.TEXT.value,
@@ -139,14 +139,38 @@ KNOWN_MODELS: dict[str, ModelSpec] = {
             ModelCapability.FUNCTION_CALLING.value,
             ModelCapability.STREAMING.value,
         }),
-        input_cost_per_1m=3.5,
-        output_cost_per_1m=10.5,
     ),
-    "gemini-1.5-flash": ModelSpec(
-        name="gemini-1.5-flash",
+    "gemini-4-neon": ModelSpec(
+        name="gemini-4-neon",
         provider="google",
-        context_window=1000000,
-        max_output_tokens=8192,
+        context_window=1048576,
+        max_output_tokens=65536,
+        tier=ModelTier.FLAGSHIP,
+        capabilities=frozenset({
+            ModelCapability.TEXT.value,
+            ModelCapability.VISION.value,
+            ModelCapability.FUNCTION_CALLING.value,
+            ModelCapability.STREAMING.value,
+        }),
+    ),
+    "gemini-4-argon": ModelSpec(
+        name="gemini-4-argon",
+        provider="google",
+        context_window=1048576,
+        max_output_tokens=65536,
+        tier=ModelTier.BALANCED,
+        capabilities=frozenset({
+            ModelCapability.TEXT.value,
+            ModelCapability.VISION.value,
+            ModelCapability.FUNCTION_CALLING.value,
+            ModelCapability.STREAMING.value,
+        }),
+    ),
+    "gemini-4-hydrogen": ModelSpec(
+        name="gemini-4-hydrogen",
+        provider="google",
+        context_window=1048576,
+        max_output_tokens=65536,
         tier=ModelTier.FAST,
         capabilities=frozenset({
             ModelCapability.TEXT.value,
@@ -154,8 +178,35 @@ KNOWN_MODELS: dict[str, ModelSpec] = {
             ModelCapability.FUNCTION_CALLING.value,
             ModelCapability.STREAMING.value,
         }),
-        input_cost_per_1m=0.35,
-        output_cost_per_1m=1.05,
+    ),
+    "gemini-3.5-flash-lite": ModelSpec(
+        name="gemini-3.5-flash-lite",
+        provider="google",
+        context_window=1048576,
+        max_output_tokens=65536,
+        tier=ModelTier.FAST,
+        capabilities=frozenset({
+            ModelCapability.TEXT.value,
+            ModelCapability.VISION.value,
+            ModelCapability.FUNCTION_CALLING.value,
+            ModelCapability.STREAMING.value,
+        }),
+    ),
+    "gemini-embedding-001": ModelSpec(
+        name="gemini-embedding-001",
+        provider="google",
+        context_window=2048,
+        max_output_tokens=0,
+        tier=ModelTier.EMBEDDING,
+        capabilities=frozenset({ModelCapability.EMBEDDINGS.value}),
+    ),
+    "gemini-embedding-2": ModelSpec(
+        name="gemini-embedding-2",
+        provider="google",
+        context_window=8192,
+        max_output_tokens=0,
+        tier=ModelTier.EMBEDDING,
+        capabilities=frozenset({ModelCapability.EMBEDDINGS.value}),
     ),
     # Ollama
     "llama3": ModelSpec(

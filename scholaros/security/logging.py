@@ -15,6 +15,7 @@ import re
 SENSITIVE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("anthropic_key", re.compile(r"sk-ant-[a-zA-Z0-9_\-]{16,}")),
     ("openai_key", re.compile(r"sk-[a-zA-Z0-9_\-]{20,}")),
+    ("google_api_key", re.compile(r"AIza[0-9A-Za-z_\-]{30,}")),
     ("bearer_token", re.compile(r"(?i)bearer\s+[a-zA-Z0-9_\-\.]{20,}")),
     ("github_token", re.compile(r"gh[pous]_[a-zA-Z0-9]{36,}")),
     ("key_assignment", re.compile(r"(?i)(password|secret|api_key|access_token|private_key)\s*[:=]\s*['\"]?([^\s'\"]{6,})['\"]?")),

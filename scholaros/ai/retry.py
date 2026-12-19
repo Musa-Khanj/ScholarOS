@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, TypeVar
 from scholaros.ai.exceptions import (
     AIRequestTimeoutError,
     AuthenticationError,
+    ModelNotFoundError,
     ProviderError,
     RateLimitError,
 )
@@ -61,8 +62,8 @@ class RetryPolicy:
             try:
                 return operation()
             except Exception as e:
-                # Never retry authentication errors
-                if isinstance(e, AuthenticationError):
+                # Never retry authentication or unsupported-model errors
+                if isinstance(e, (AuthenticationError, ModelNotFoundError)):
                     raise
 
                 if not isinstance(e, self.retryable_exceptions) or attempt >= self.max_retries:
@@ -107,6 +108,9 @@ class FailoverChain:
             try:
                 result = self.retry_policy.execute(lambda: operation(provider))
                 return result, provider
+            except (AuthenticationError, ModelNotFoundError):
+                # Do not mask auth or model compatibility failures by failing over
+                raise
             except Exception as e:
                 errors.append((provider.name, e))
 

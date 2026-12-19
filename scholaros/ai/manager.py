@@ -247,14 +247,20 @@ class AIManager:
         def terminal_call(req: AIRequest) -> AIResponse:
             start = time.perf_counter()
             try:
-                # Prepare failover list starting with selected provider
-                other_providers = [
-                    self.registry.get(p)
-                    for p in self.registry.names()
-                    if p != provider.name
-                ]
+                # Prepare failover list starting with selected provider.
+                # When a caller explicitly specifies a provider, do not silently
+                # fail over to an unrelated provider (e.g., mock).
+                if req.provider:
+                    failover_providers = [provider]
+                else:
+                    other_providers = [
+                        self.registry.get(p)
+                        for p in self.registry.names()
+                        if p != provider.name
+                    ]
+                    failover_providers = [provider] + other_providers
                 chain = FailoverChain(
-                    providers=[provider] + other_providers,
+                    providers=failover_providers,
                     retry_policy=self.retry_policy,
                 )
 

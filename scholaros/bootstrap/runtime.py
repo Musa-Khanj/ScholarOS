@@ -124,21 +124,44 @@ def bootstrap_runtime(
     except Exception:
         pass
 
-    # Optional cloud providers if keys are configured
-    if hasattr(config, "ai") and getattr(config.ai, "api_key", None):
-        api_key = config.ai.api_key
-        prov_name = getattr(config.ai, "provider", "").lower()
-        if prov_name in ("openai", "anthropic", "google", "openrouter"):
+    # Optional cloud providers if keys are configured or explicitly selected
+    import os
+
+    configured_prov = ""
+    if hasattr(config, "ai"):
+        raw_prov = getattr(config.ai, "provider", "") or ""
+        configured_prov = raw_prov.strip().lower()
+    if configured_prov == "gemini":
+        configured_prov = "google"
+
+    cfg_api_key = getattr(config.ai, "api_key", None) if hasattr(config, "ai") else None
+    gemini_env_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+
+    if configured_prov in ("openai", "anthropic", "google", "openrouter"):
+        effective_key = cfg_api_key or (gemini_env_key if configured_prov == "google" else None)
+        if effective_key or configured_prov == "google":
             try:
-                cloud_prov = AIFactory.create_provider(prov_name, api_key=api_key)
+                prov_kwargs: dict[str, Any] = {}
+                if effective_key:
+                    prov_kwargs["api_key"] = effective_key
+                if configured_prov == "google" and hasattr(config, "models"):
+                    chat_model = getattr(config.models, "default_chat_model", "") or ""
+                    if chat_model.strip().lower().startswith("gemini"):
+                        prov_kwargs["default_model"] = chat_model.strip()
+                cloud_prov = AIFactory.create_provider(configured_prov, **prov_kwargs)
                 ai_manager.register_provider(cloud_prov)
             except Exception:
                 pass
+    elif gemini_env_key and "google" not in ai_manager.get_available_providers():
+        try:
+            ai_manager.register_provider(AIFactory.create_provider("google", api_key=gemini_env_key))
+        except Exception:
+            pass
 
     if use_mock_ai:
         ai_manager.switch_provider("mock")
-    elif hasattr(config, "ai") and config.ai.provider in ai_manager.get_available_providers():
-        ai_manager.switch_provider(config.ai.provider)
+    elif configured_prov and configured_prov in ai_manager.get_available_providers():
+        ai_manager.switch_provider(configured_prov)
     elif "ollama" in ai_manager.get_available_providers():
         ai_manager.switch_provider("ollama")
     else:
